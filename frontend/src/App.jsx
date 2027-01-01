@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 import './App.css';
 
@@ -14,32 +14,83 @@ function App() {
     // Store messages in React
     const [messages, setMessages] = useState([]);
 
+    // Retrieve messages from Flask when the page loads
+useEffect(() => {
+
+    fetch("http://localhost:5001/api/messages")
+        .then(response => response.json())
+        .then(data => {
+            setMessages(data);
+        })
+        .catch(error => {
+            console.error("Error fetching messages:", error);
+        });
+
+}, []);
+
     // Handle form submission
-    function handleSubmit(event) {
+async function handleSubmit(event) {
 
-        event.preventDefault();
+    // Prevent page refresh
+    event.preventDefault();
 
-        // Do not accept empty values
-        if (!name.trim() || !message.trim()) {
-            alert("Please enter your name and message.");
-            return;
-        }
-
-        // Create a new message object
-        const newMessage = {
-            id: Date.now(),
-            name: name,
-            message: message
-        };
-
-        // Add the new message to the list
-        setMessages([...messages, newMessage]);
-
-        // Clear the input fields
-        setName("");
-        setMessage("");
+    // Validate input
+    if (!name.trim() || !message.trim()) {
+        alert("Please enter your name and message.");
+        return;
     }
 
+    try {
+
+        // Send message to Flask backend
+        const response = await fetch(
+            "http://localhost:5001/api/messages",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    name: name,
+                    message: message
+                })
+            }
+        );
+
+        // Check whether the request succeeded
+        if (!response.ok) {
+            throw new Error("Failed to save message");
+        }
+
+        // Get response from Flask
+        const data = await response.json();
+
+        console.log(data);
+
+        // Retrieve updated messages from Flask
+        const messagesResponse = await fetch(
+            "http://localhost:5001/api/messages"
+        );
+
+        const updatedMessages = await messagesResponse.json();
+
+        // Update React state
+        setMessages(updatedMessages);
+
+        // Clear input fields
+        setName("");
+        setMessage("");
+
+    } catch (error) {
+
+        console.error("Error:", error);
+
+        alert("Could not save your message. Please try again.");
+
+    }
+}
     return (
         <div className="container">
 
@@ -91,3 +142,4 @@ function App() {
 }
 
 export default App;
+
